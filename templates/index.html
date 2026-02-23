@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Smart Queue Manager</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: #0f172a;
+      color: #e2e8f0;
+      min-height: 100vh;
+    }
+
+    header {
+      background: linear-gradient(135deg, #1e3a8a, #312e81);
+      padding: 20px 32px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.4);
+    }
+    header h1 { font-size: 1.6rem; font-weight: 700; }
+    header span { font-size: 0.9rem; color: #93c5fd; }
+    .ai-badge {
+      margin-left: auto;
+      background: #7c3aed;
+      color: white;
+      padding: 4px 12px;
+      border-radius: 20px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      letter-spacing: 0.5px;
+    }
+
+    .container { max-width: 1100px; margin: 0 auto; padding: 28px 20px; }
+
+    .stats-bar {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+      gap: 12px;
+      margin-bottom: 28px;
+    }
+    .stat-card {
+      background: #1e293b;
+      border-radius: 12px;
+      padding: 16px;
+      text-align: center;
+      border: 1px solid #334155;
+    }
+    .stat-card .val { font-size: 2rem; font-weight: 700; color: #60a5fa; }
+    .stat-card .lbl { font-size: 0.75rem; color: #94a3b8; margin-top: 4px; text-transform: uppercase; letter-spacing: 0.5px; }
+
+    .main-grid { display: grid; grid-template-columns: 340px 1fr; gap: 24px; }
+
+    .panel {
+      background: #1e293b;
+      border-radius: 16px;
+      border: 1px solid #334155;
+      overflow: hidden;
+    }
+    .panel-header {
+      padding: 16px 20px;
+      background: #273549;
+      border-bottom: 1px solid #334155;
+      font-weight: 600;
+      font-size: 0.95rem;
+      color: #cbd5e1;
+    }
+    .panel-body { padding: 20px; }
+
+    .form-group { margin-bottom: 16px; }
+    .form-group label { display: block; font-size: 0.82rem; color: #94a3b8; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px; }
+    .form-group input, .form-group select {
+      width: 100%;
+      padding: 10px 14px;
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      color: #e2e8f0;
+      font-size: 0.95rem;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    .form-group input:focus, .form-group select:focus { border-color: #60a5fa; }
+
+    .btn {
+      width: 100%;
+      padding: 11px;
+      border: none;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .btn-primary { background: #2563eb; color: white; }
+    .btn-primary:hover { background: #1d4ed8; }
+    .btn-success { background: #059669; color: white; margin-top: 10px; }
+    .btn-success:hover { background: #047857; }
+
+    .category-tabs { display: flex; gap: 8px; margin-bottom: 16px; }
+    .cat-btn {
+      flex: 1;
+      padding: 8px;
+      border: 2px solid #334155;
+      border-radius: 8px;
+      background: transparent;
+      color: #94a3b8;
+      font-size: 0.8rem;
+      cursor: pointer;
+      transition: all 0.2s;
+      text-align: center;
+    }
+    .cat-btn.active { color: white; border-color: transparent; }
+    .cat-btn.general.active { background: #1d4ed8; border-color: #2563eb; }
+    .cat-btn.elderly.active { background: #b45309; border-color: #d97706; }
+    .cat-btn.disabled.active { background: #6d28d9; border-color: #7c3aed; }
+    #cat-hidden { display: none; }
+
+    .queue-list { list-style: none; }
+    .queue-item {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 14px 16px;
+      border-radius: 10px;
+      margin-bottom: 10px;
+      background: #0f172a;
+      border: 1px solid #1e3a5f;
+      transition: all 0.3s;
+      animation: fadeIn 0.3s ease;
+    }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
+
+    .pos-badge {
+      width: 36px; height: 36px;
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 700; font-size: 0.9rem;
+      flex-shrink: 0;
+    }
+    .pos-1 { background: #fbbf24; color: #1c1917; }
+    .pos-2 { background: #94a3b8; color: #1c1917; }
+    .pos-3 { background: #b45309; color: white; }
+    .pos-other { background: #1e3a5f; color: #93c5fd; }
+
+    .item-info { flex: 1; }
+    .item-name { font-weight: 600; font-size: 0.95rem; }
+    .item-meta { font-size: 0.78rem; color: #64748b; margin-top: 2px; }
+
+    .cat-tag {
+      padding: 3px 10px;
+      border-radius: 20px;
+      font-size: 0.72rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .tag-general { background: #1e3a8a; color: #93c5fd; }
+    .tag-elderly { background: #78350f; color: #fcd34d; }
+    .tag-disabled { background: #4c1d95; color: #c4b5fd; }
+
+    .wait-time {
+      text-align: right;
+      font-size: 0.8rem;
+      color: #94a3b8;
+    }
+    .wait-time span { display: block; font-size: 1rem; font-weight: 700; color: #34d399; }
+
+    .remove-btn {
+      background: none;
+      border: none;
+      cursor: pointer;
+      color: #475569;
+      font-size: 1.1rem;
+      padding: 4px;
+      transition: color 0.2s;
+    }
+    .remove-btn:hover { color: #ef4444; }
+
+    .empty-state {
+      text-align: center;
+      padding: 48px 20px;
+      color: #475569;
+    }
+    .empty-state .icon { font-size: 3rem; margin-bottom: 12px; }
+
+    .toast {
+      position: fixed;
+      bottom: 24px; right: 24px;
+      background: #059669;
+      color: white;
+      padding: 12px 20px;
+      border-radius: 10px;
+      font-weight: 600;
+      opacity: 0;
+      transform: translateY(20px);
+      transition: all 0.3s;
+      z-index: 1000;
+      pointer-events: none;
+    }
+    .toast.show { opacity: 1; transform: none; }
+    .toast.error { background: #dc2626; }
+
+    @media (max-width: 700px) {
+      .main-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div>🎯</div>
+  <div>
+    <h1>Smart Queue Manager</h1>
+    <span>AI-Optimised Priority Queuing System</span>
+  </div>
+  <div class="ai-badge">⚡ AI Powered</div>
+</header>
+
+<div class="container">
+  <div class="stats-bar" id="stats-bar">
+    <div class="stat-card"><div class="val" id="s-total">0</div><div class="lbl">In Queue</div></div>
+    <div class="stat-card"><div class="val" id="s-general">0</div><div class="lbl">General</div></div>
+    <div class="stat-card"><div class="val" id="s-elderly">0</div><div class="lbl">Elderly</div></div>
+    <div class="stat-card"><div class="val" id="s-disabled">0</div><div class="lbl">Disabled</div></div>
+    <div class="stat-card"><div class="val" id="s-served">0</div><div class="lbl">Served</div></div>
+    <div class="stat-card"><div class="val" id="s-avg">3.0<small style="font-size:0.8rem">m</small></div><div class="lbl">Avg Service</div></div>
+  </div>
+
+  <div class="main-grid">
+    <!-- Add Person Panel -->
+    <div class="panel">
+      <div class="panel-header">➕ Add to Queue</div>
+      <div class="panel-body">
+        <div class="form-group">
+          <label>Full Name</label>
+          <input type="text" id="name-input" placeholder="Enter name..." />
+        </div>
+        <div class="form-group">
+          <label>Category</label>
+          <div class="category-tabs">
+            <button class="cat-btn general active" onclick="setCategory('general')">👤 General</button>
+            <button class="cat-btn elderly" onclick="setCategory('elderly')">👴 Elderly</button>
+            <button class="cat-btn disabled" onclick="setCategory('disabled')">♿ Disabled</button>
+          </div>
+          <input type="hidden" id="cat-hidden" value="general" />
+        </div>
+        <button class="btn btn-primary" onclick="addPerson()">Join Queue</button>
+        <button class="btn btn-success" onclick="serveNext()">✓ Serve Next Person</button>
+      </div>
+
+      <div class="panel-header" style="margin-top: 0;">🧠 AI Model Info</div>
+      <div class="panel-body" style="font-size: 0.82rem; color: #94a3b8; line-height: 1.7;">
+        <strong style="color:#93c5fd;">Priority Score Formula:</strong><br/>
+        <code style="color:#a5f3fc;">score = category_base + starvation_bonus</code><br/><br/>
+        • <strong>Elderly/Disabled:</strong> base score +10<br/>
+        • <strong>Anti-starvation:</strong> General +1pt/min, Priority +0.5pt/min<br/>
+        • <strong>Wait Time:</strong> Linear regression on last 10 service durations<br/>
+        • No user is ever permanently blocked
+      </div>
+    </div>
+
+    <!-- Queue List Panel -->
+    <div class="panel">
+      <div class="panel-header">📋 Current Queue <span style="color:#64748b;font-size:0.8rem;font-weight:400;">(sorted by AI priority)</span></div>
+      <div class="panel-body" style="max-height: 580px; overflow-y: auto;">
+        <ul class="queue-list" id="queue-list">
+          <div class="empty-state">
+            <div class="icon">🎯</div>
+            <div>Queue is empty. Add someone to get started!</div>
+          </div>
+        </ul>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  let selectedCategory = 'general';
+
+  function setCategory(cat) {
+    selectedCategory = cat;
+    document.getElementById('cat-hidden').value = cat;
+    document.querySelectorAll('.cat-btn').forEach(b => b.classList.remove('active'));
+    document.querySelector(`.cat-btn.${cat}`).classList.add('active');
+  }
+
+  function showToast(msg, isError = false) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.className = 'toast show' + (isError ? ' error' : '');
+    setTimeout(() => t.classList.remove('show'), 2500);
+  }
+
+  async function addPerson() {
+    const name = document.getElementById('name-input').value.trim();
+    if (!name) { showToast('Please enter a name!', true); return; }
+    const res = await fetch('/api/add', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ name, category: selectedCategory })
+    });
+    const data = await res.json();
+    if (data.success) {
+      document.getElementById('name-input').value = '';
+      showToast(`${name} added to queue!`);
+      refreshQueue();
+    }
+  }
+
+  async function serveNext() {
+    const res = await fetch('/api/serve', { method: 'POST' });
+    const data = await res.json();
+    if (data.served) {
+      showToast(`✓ Served: ${data.served} (${data.category})`);
+      refreshQueue();
+    } else {
+      showToast(data.error || 'Queue is empty', true);
+    }
+  }
+
+  async function removePerson(id) {
+    await fetch(`/api/remove/${id}`, { method: 'DELETE' });
+    refreshQueue();
+  }
+
+  async function refreshQueue() {
+    const [qRes, sRes] = await Promise.all([fetch('/api/queue'), fetch('/api/stats')]);
+    const queue = await qRes.json();
+    const stats = await sRes.json();
+
+    // Update stats
+    document.getElementById('s-total').textContent = stats.total;
+    document.getElementById('s-general').textContent = stats.general;
+    document.getElementById('s-elderly').textContent = stats.elderly;
+    document.getElementById('s-disabled').textContent = stats.disabled;
+    document.getElementById('s-served').textContent = stats.total_served;
+    document.getElementById('s-avg').innerHTML = stats.avg_service_time + '<small style="font-size:0.8rem">m</small>';
+
+    const list = document.getElementById('queue-list');
+    if (queue.length === 0) {
+      list.innerHTML = `<div class="empty-state"><div class="icon">🎯</div><div>Queue is empty. Add someone to get started!</div></div>`;
+      return;
+    }
+
+    list.innerHTML = queue.map(p => {
+      const posCls = p.position <= 3 ? `pos-${p.position}` : 'pos-other';
+      const tagCls = `tag-${p.category}`;
+      const catIcon = p.category === 'elderly' ? '👴' : p.category === 'disabled' ? '♿' : '👤';
+      return `
+        <li class="queue-item">
+          <div class="pos-badge ${posCls}">${p.position}</div>
+          <div class="item-info">
+            <div class="item-name">${p.name}</div>
+            <div class="item-meta">${catIcon} <span class="cat-tag ${tagCls}">${p.category}</span></div>
+          </div>
+          <div class="wait-time">
+            Est. wait<span>${p.wait_minutes} min</span>
+          </div>
+          <button class="remove-btn" onclick="removePerson(${p.id})" title="Remove from queue">✕</button>
+        </li>`;
+    }).join('');
+  }
+
+  // Allow Enter key to add person
+  document.getElementById('name-input').addEventListener('keypress', e => {
+    if (e.key === 'Enter') addPerson();
+  });
+
+  // Auto-refresh every 15 seconds (for dynamic priority recalculation)
+  refreshQueue();
+  setInterval(refreshQueue, 15000);
+</script>
+</body>
+</html>
